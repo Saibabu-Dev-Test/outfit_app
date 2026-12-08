@@ -31,7 +31,7 @@ import {
   taraOf,
 } from '../utils/astro';
 import { getTodayVaaraColour } from '../utils/panchangam';
-import { computeJathakam, DEFAULT_PLACE, Jathakam, nameStar } from '../utils/jathakam';
+import { computeJathakam, DEFAULT_PLACE, Jathakam, nameStar, pickRashi } from '../utils/jathakam';
 import { birthPlaceOf } from '../constants/indianCities';
 import { pickLuckyPairs } from './luckyPairs';
 import { luckyNumbers } from '../utils/luckyNumber';
@@ -179,12 +179,12 @@ const chartFor = (profile: AstroProfile, nowMs: number): { chart: BirthChart | n
   const j = computeJathakam(profile, place, nowMs);
   const saved = rashiIndex(profile.rashi);
   if (j) {
-    const rashi = saved >= 0 ? saved : j.rashi;
+    const rashi = pickRashi(j, saved);
     const starOk = Math.floor((j.nakshatra * 4 + j.pada) / 9) === rashi;
     return {
       chart: {
         rashi,
-        rashiSource: saved >= 0 ? 'saved' : 'computed',
+        rashiSource: rashi === saved && saved !== j.rashi ? 'saved' : 'computed',
         nakshatra: starOk ? j.nakshatra : null,
         pada: starOk ? j.pada : null,
         timeKnown: j.timeKnown,
