@@ -226,6 +226,9 @@ export interface Jathakam {
   birthNumber: number;
   nameNumber: number | null;
   uncertain: boolean; // no time and the Moon changed star that day
+  // Every rashi the Moon was in on the birth day when there is no time of birth (one or two);
+  // just [rashi] with a time. A saved rashi inside this list is kept, so it never flips.
+  rashiChoices: number[];
 }
 
 export const computeJathakam = (
@@ -244,6 +247,9 @@ export const computeJathakam = (
   const nak = Math.floor(moon / NAK) % 27;
   let uncertain = false;
   if (!t) uncertain = Math.floor(birthMoon(local(0, 0)) / NAK) !== Math.floor(birthMoon(local(23, 59)) / NAK);
+  const rashiChoices = t
+    ? [Math.floor(moon / 30) % 12]
+    : Array.from(new Set([local(0, 0), birthMs, local(23, 59)].map(ms => Math.floor(birthMoon(ms) / 30) % 12)));
   const lagna = t ? lagnaAt(birthMs, place.lat, place.lng) : null;
   const { md, ad } = currentDasha(birthMs, moon, nowMs);
   return {
@@ -267,5 +273,11 @@ export const computeJathakam = (
     birthNumber: birthNumber(dob[2]),
     nameNumber: nameNumber(p.name || ''),
     uncertain,
+    rashiChoices,
   };
 };
+
+// The user's one rashi: the computed Moon sign, or the saved rashi when the birth time is unknown and
+// the Moon was in that sign on the birth day too. Every screen uses this, so the rashi stays fixed.
+export const pickRashi = (j: Jathakam, savedIndex: number): number =>
+  savedIndex >= 0 && j.rashiChoices.includes(savedIndex) ? savedIndex : j.rashi;

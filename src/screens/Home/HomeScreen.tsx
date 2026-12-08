@@ -1,7 +1,8 @@
 // Home. App open lands straight here (no vote-first / "Continue to Home" screen): live results in one fixed-height box that scrolls inside itself (tap Boys / Girls
 // to see who voted), then today's lucky colour (Panchangam, IST date), the weekly celebrities and
 // the feed entry. Points / daily tasks live in Achievements (Me tab).
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { astroChartFor } from '../../services/birthProfile';
 import {
   View,
   Text,
@@ -207,7 +208,14 @@ export default function HomeScreen() {
   const dayKey = useDayKey();
   const vaara = getTodayVaaraColour();
   const luckyMessage = getTodayLuckyMessage();
-  const lucky = getRashiLuckyColour(user?.rashi);
+  // Same rashi as the Astrology tab and Profile chart (from date/time/place of birth), never a stale saved one
+  const myRashi = useMemo(
+    () =>
+      astroChartFor({ name: user?.name, dob: user?.dob, timeOfBirth: user?.timeOfBirth, placeOfBirth: user?.placeOfBirth, rashi: user?.rashi })?.rashi ||
+      user?.rashi,
+    [user?.name, user?.dob, user?.timeOfBirth, user?.placeOfBirth, user?.rashi],
+  );
+  const lucky = getRashiLuckyColour(myRashi);
   // The results box never takes more than ~55% of the screen; it scrolls inside itself
   const { height: windowHeight } = useWindowDimensions();
   const voteBoxMaxHeight = Math.max(260, Math.round(windowHeight * 0.55));

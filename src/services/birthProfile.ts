@@ -4,7 +4,8 @@
 // nadi, current Mahadasha, numerology). Saved on users/{uid} as `astroChart` (plain English names
 // + indexes) so it persists and other screens can read it; `rashi` is auto-filled from it.
 // Recomputed whenever the details change (the key below), and when the Mahadasha period ends.
-import { computeJathakam, DEFAULT_PLACE, Jathakam } from '../utils/jathakam';
+import { computeJathakam, DEFAULT_PLACE, Jathakam, pickRashi } from '../utils/jathakam';
+import { rashiIndex } from '../utils/astro';
 import { birthPlaceOf } from '../constants/indianCities';
 import { RASHIS } from '../utils/panchangam';
 import { GANA_NAMES, NADI_NAMES, NAKSHATRA_NAMES, PLANET_NAMES, tithiName, YONI_NAMES } from '../i18n/astroNames';
@@ -50,14 +51,15 @@ export const jathakamFor = (p: BirthInputs, nowMs: number = Date.now()): Jathaka
 
 const istYmd = (ms: number) => new Date(ms + 330 * 60000).toISOString().slice(0, 10);
 
-export const astroChartFor = (p: BirthInputs, nowMs: number = Date.now()): StoredAstroChart | null => {
+export const astroChartFor = (p: BirthInputs & { rashi?: string | null }, nowMs: number = Date.now()): StoredAstroChart | null => {
   const j = jathakamFor(p, nowMs);
   if (!j) return null;
+  const r = pickRashi(j, rashiIndex(p.rashi));
   const E = 'English' as const;
   return {
     key: birthKey(p),
-    rashi: RASHIS[j.rashi],
-    rashiIndex: j.rashi,
+    rashi: RASHIS[r],
+    rashiIndex: r,
     nakshatra: NAKSHATRA_NAMES[E][j.nakshatra],
     nakshatraIndex: j.nakshatra,
     pada: j.pada + 1,
