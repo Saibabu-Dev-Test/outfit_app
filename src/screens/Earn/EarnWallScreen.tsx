@@ -6,12 +6,13 @@
 // gives no coins. The start ad (when a wall is opened) is shown by EarnScreen before it navigates
 // here; this screen never shows an ad when it opens.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { browserUserAgent, wallLinkAction } from '../../services/wallLinks';
 
 // react-native-webview, loaded lazily and guarded like the other native modules: if it is missing
 // (tests, a broken native module) the wall opens in the phone's browser instead. Typed loosely:
 // webview 13's prop types collapse to `never` with RN 0.87's types; runtime is fine.
-type WebViewNavigation = { url: string; canGoBack: boolean };
+type WebViewNavigation = { url: string; canGoBack: boolean; isTopFrame?: boolean };
 type WebViewHandle = { goBack: () => void; reload: () => void };
 let webViewMod: React.ComponentType<any> | null | undefined;
 const getWebView = (): React.ComponentType<any> | null => {
@@ -198,18 +199,32 @@ export default function EarnWallScreen({ navigation, route }: { navigation: any;
         javaScriptEnabled
         domStorageEnabled
         setSupportMultipleWindows={false}
-        originWhitelist={['http://*', 'https://*']}
+        originWhitelist={['*']}
+        userAgent={Platform.OS === 'android' ? browserUserAgent(String(Number(Platform.Version) >= 34 ? 14 : 13)) : undefined}
+        thirdPartyCookiesEnabled
+        sharedCookiesEnabled
+        mixedContentMode="compatibility"
+        allowsFullscreenVideo
+        mediaPlaybackRequiresUserAction={false}
         onShouldStartLoadWithRequest={(req: WebViewNavigation) => {
-          if (isWebUrl(req.url)) return true;
-          Linking.openURL(req.url).catch(() => undefined);
+          const a = wallLinkAction(req.url, req.isTopFrame !== false);
+          if (a.action === 'load') return true;
+          if (a.action === 'external') Linking.openURL(a.url).catch(() => undefined);
           return false;
         }}
+        // A heavy offer / game page can crash the WebView: reload it instead of closing the app
+        onRenderProcessGone={() => ref.current?.reload()}
+        onContentProcessDidTerminate={() => ref.current?.reload()}
         onMessage={onMessage}
         injectedJavaScript={FORWARD_MESSAGES}
         onNavigationStateChange={(s: WebViewNavigation) => (canBack.current = s.canGoBack)}
         onLoadEnd={() => setLoading(false)}
-        onError={() => {
+        onError={(e: any) => {
           setLoading(false);
+          // A blocked app link (market://, intent://) is not a broken wall
+          const code = e?.nativeEvent?.code;
+          const u = String(e?.nativeEvent?.url || '');
+          if (code === -10 || /ERR_UNKNOWN_URL_SCHEME/i.test(String(e?.nativeEvent?.description || '')) || (u && !/^https?:/i.test(u))) return;
           setFailed(true);
         }}
       />
